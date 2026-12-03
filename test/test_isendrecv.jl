@@ -24,9 +24,12 @@ req = MPI.Isendrecv!(sendbuf, recvbuf, comm_cart;
 
 status = MPI.Wait(req, MPI.Status)
 
-# ! doesn't work with MPICH backend
-@test_broken MPI.Get_source(status) == src_rank
-@test_broken MPI.Get_tag(status) == 10
+# MPICH before 5.1 leaves the status from MPI_Isendrecv unset, so its
+# fields may hold any value (pmodels/mpich#8005)
+status_unset = MPI.MPI_LIBRARY == "MPICH" && MPI.MPI_LIBRARY_VERSION < v"5.1.0-"
+@test MPI.Get_source(status) == src_rank skip=status_unset
+@test MPI.Get_tag(status) == 10 skip=status_unset
+@test MPI.Get_count(status, Float64) == length(recvbuf) skip=status_unset
 @test recvbuf == [((comm_rank+1) % comm_size) for _ in 1:length(recvbuf)]
 
 # compare to blocking Sendrecv!
