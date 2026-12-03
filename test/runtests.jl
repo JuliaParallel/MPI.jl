@@ -26,7 +26,6 @@ end
 _, backend_name = parse_flags!(ARGS, "--backend"; default="CPU", typ=String)
 
 # load test packages to trigger precompilation
-using DoubleFloats
 @static if backend_name == "CUDA"
     Pkg.add("CUDA")
     ENV["JULIA_MPI_TEST_ARRAYTYPE"] = "CuArray"
@@ -49,6 +48,17 @@ elseif backend_name == "AMDGPU"
     import AMDGPU
     AMDGPU.versioninfo()
     ArrayType = AMDGPU.ROCArray
+elseif backend_name == "oneAPI"
+    Pkg.add("oneAPI")
+    ENV["JULIA_MPI_TEST_ARRAYTYPE"] = "oneArray"
+    import oneAPI
+    oneAPI.versioninfo()
+    ArrayType = oneAPI.oneArray
+
+    @info """
+    Running oneAPI tests. Ensure that your MPI implementation is
+    oneAPI-aware using `MPI.has_oneapi` before reporting issues.
+    """
 else
     ArrayType = Array
 end
@@ -64,6 +74,10 @@ end
 if haskey(ENV,"JULIA_MPI_TEST_ABI")
     @test ENV["JULIA_MPI_TEST_ABI"] == MPIPreferences.abi
 end
+
+# Unit tests for MPIPreferences itself.  These don't need to be run with
+# mpiexec, and don't depend on the MPI implementation in use.
+include(joinpath(@__DIR__, "..", "lib", "MPIPreferences", "test", "runtests.jl"))
 
 if Sys.isunix()
     # This test doesn't need to be run with mpiexec.  `mpiexecjl` is currently

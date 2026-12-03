@@ -3,11 +3,10 @@ import Base: eltype
 
 const SUCCESS = Cint(0)
 
-@static if VERSION >= v"1.8"
-    PROC_NULL::Cint = typemin(Cint)
-    ANY_SOURCE::Cint = typemin(Cint)
-    ANY_TAG::Cint = typemin(Cint)
-end
+PROC_NULL::Cint = typemin(Cint)
+ANY_SOURCE::Cint = typemin(Cint)
+ANY_TAG::Cint = typemin(Cint)
+
 add_load_time_hook!() do
     global PROC_NULL = API.MPI_PROC_NULL[]
     global ANY_SOURCE = API.MPI_ANY_SOURCE[]
@@ -416,7 +415,9 @@ end
 
 The number of entries received. `T` should match the argument provided by the receive call that set the status variable.
 
-If the number of entries received exceeds the limits of the count parameter, then it returns `MPI_UNDEFINED`.
+Returns `nothing` if there is no meaningful count to report, which MPI signals as
+`MPI_UNDEFINED`: either the number of entries received exceeds the limits of the count
+parameter, or the number of bytes received is not a whole multiple of the size of `T`.
 
 # External links
 $(_doc_external("MPI_Get_count"))
@@ -424,6 +425,9 @@ $(_doc_external("MPI_Get_count"))
 function Get_count(stat::Status, datatype::Datatype)
     count = Ref{Cint}()
     API.MPI_Get_count(Ref(stat), datatype, count)
+    # `MPI_UNDEFINED` is not a count; return `nothing` rather than let the
+    # sentinel escape as an ordinary integer (as `Waitany` and friends do).
+    count[] == API.MPI_UNDEFINED[] && return nothing
     Int(count[])
 end
 Get_count(stat::Status, ::Type{T}) where {T} = Get_count(stat, Datatype(T))

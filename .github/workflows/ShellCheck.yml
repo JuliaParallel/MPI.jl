@@ -6,11 +6,11 @@ on:
       - master
       - release-*
     tags: '*'
-    paths:
+    paths: &paths
       - 'bin/**'
+      - 'gen/gen.sh'
   pull_request:
-    paths:
-      - 'bin/**'
+    paths: *paths
 
 concurrency:
   # Skip intermediate builds: always.
@@ -22,8 +22,8 @@ jobs:
   shellcheck:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - name: Install dependencies
         run: sudo apt install shellcheck
       - name: Check scripts
-        run: shellcheck bin/*
+        run: shellcheck bin/* gen/gen.sh

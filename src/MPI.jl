@@ -18,28 +18,26 @@ function deserialize(x)
 end
 
 
-function _doc_external(fname)
-    # Ideally we'd like to use the "latest" version of the docs, but MPICH v4.0
-    # at the moment seems to be the last version with all the docstrings.
-    mpich = "[MPICH](https://www.mpich.org/static/docs/v4.0/www3/$(fname).html)"
-    # All the *_c functions are undocumented in OpenMPI website
-    if !endswith(string(fname), "_c")
-        openmpi = "[OpenMPI](https://docs.open-mpi.org/en/main/man-openmpi/man3/$(fname).3.html)"
-        # Few docstrings aren't available for MPICH
-        if fname in (:MPI_Status_c2f, :MPI_Status_f2c) || startswith(string(fname), "MPI_Type_create_f90_")
-            return """
-            - `$fname` man page: $(openmpi)
-            """
-        else
-            return """
-            - `$fname` man page: $(openmpi), $(mpich)
-            """
-        end
-    else
+function _doc_external(fname, introduced=nothing)
+    # Pinned rather than "latest"/"main", which move under us and would silently rot these
+    # links. MPICH's tree is the version the bindings are generated from (see
+    # gen/Project.toml) and documents every procedure here.
+    mpich_manpages = "https://www.mpich.org/static/docs/v5.0.1/www3"
+    mpich = "[MPICH]($mpich_manpages/$(fname).html)"
+
+    # Open MPI's released series documents MPI 4.0 and earlier, but neither the
+    # large-count `_c` procedures nor anything added in MPI 4.1, so those get a MPICH
+    # link only.
+    if endswith(string(fname), "_c") || (!isnothing(introduced) && introduced > v"4.0")
         return """
         - `$fname` man page: $(mpich)
         """
     end
+    openmpi_manpages = "https://docs.open-mpi.org/en/v5.0.x/man-openmpi/man3"
+    openmpi = "[OpenMPI]($openmpi_manpages/$(fname).3.html)"
+    return """
+    - `$fname` man page: $(openmpi), $(mpich)
+    """
 end
 
 """
@@ -86,6 +84,21 @@ function (hook::LoadTimeHookSetVal)()
 end
 call(hook) = hook()
 
+# Build a `String` from the first `len` bytes of `buf`, dropping any trailing
+# NUL bytes. Consumes `buf`.
+#
+# MPI's string-returning functions set `resultlen` to the number of characters
+# written, *excluding* the terminating NUL. Open MPI's
+# `MPI_Get_library_version` includes it, so trim instead of letting a NUL into
+# the string.
+function _string_from_buffer(buf::Vector{UInt8}, len::Integer)
+    # Never grow: a `len` beyond what the library was handed would pad the
+    # string with uninitialized bytes. Also tolerates an unset `resultlen`.
+    resize!(buf, clamp(len, 0, length(buf)))
+    resize!(buf, something(findlast(!=(0x00), buf), 0))
+    return String(buf)
+end
+
 include("implementations.jl")
 include("error.jl")
 include("info.jl")
@@ -106,10 +119,6 @@ include("mpiexec_wrapper.jl")
 include("misc.jl")
 
 include("deprecated.jl")
-
-if !isdefined(Base, :get_extension)
-    using Requires: @require
-end
 
 function __init__()
     MPIPreferences.check_unchanged()
@@ -172,28 +181,21 @@ function __init__()
     end
 
     run_load_time_hooks()
-
-    @static if !isdefined(Base, :get_extension)
-        @require AMDGPU="21141c5a-9bdb-4563-92ae-f87d6854732e" include("../ext/AMDGPUExt.jl")
-        @require CUDA="052768ef-5323-5732-b1bb-66c8b64840ba" include("../ext/CUDAExt.jl")
-    end
 end
 
 
 using PrecompileTools: @compile_workload
-@static if VERSION >= v"1.8"
-    @compile_workload begin
-        # Running the load time hooks here shaves off a significant amount of loading time,
-        # see also https://github.com/JuliaParallel/MPI.jl/pull/728
-        foreach(call, _mpi_load_time_hooks)
-    end
-    # We insert some explicit precompile statements here. The corresponding methods
-    # are likely to be called from anyone using MPI in Julia. Thus, it is reasonable
-    # to compile them ahead of time instead of compiling them in parallel for each
-    # run.
-    Base.precompile(Init, ())
-    Base.precompile(Comm_rank, (Comm,))
-    Base.precompile(Comm_size, (Comm,))
+@compile_workload begin
+    # Running the load time hooks here shaves off a significant amount of loading time,
+    # see also https://github.com/JuliaParallel/MPI.jl/pull/728
+    foreach(call, _mpi_load_time_hooks)
 end
+# We insert some explicit precompile statements here. The corresponding methods
+# are likely to be called from anyone using MPI in Julia. Thus, it is reasonable
+# to compile them ahead of time instead of compiling them in parallel for each
+# run.
+Base.precompile(Init, ())
+Base.precompile(Comm_rank, (Comm,))
+Base.precompile(Comm_size, (Comm,))
 
 end
