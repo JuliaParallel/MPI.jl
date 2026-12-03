@@ -264,9 +264,10 @@ using message tag `recvtag`.
 Returns an [`AbstractRequest`](@ref) for the combined non-blocking operation.
 
 !!! warning
-    MPICH versions before 5.1 do not set the [`Status`](@ref) returned when the
-    request completes (e.g. by [`Wait`](@ref) or [`Test`](@ref)): its source,
-    tag and count are arbitrary values. The received data are not affected.
+    MPICH versions before 5.1, and libraries built on them such as `MPIABI_jll`,
+    do not set the [`Status`](@ref) returned when the request completes (e.g. by
+    [`Wait`](@ref) or [`Test`](@ref)): its source, tag and count are arbitrary
+    values. The received data are not affected.
     See [pmodels/mpich#8005](https://github.com/pmodels/mpich/issues/8005).
 
 # External links
