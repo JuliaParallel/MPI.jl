@@ -242,14 +242,20 @@ A collection of MPI Requests. This is useful when operating on multiple MPI
 requests at the same time. `MultiRequest` objects can be passed directly to
 [`MPI.Waitall`](@ref), [`MPI.Testall`](@ref), etc.
 
-`req[i]` will return a `MultiRequestItem` which
-adheres to the [`AbstractRequest`] interface.
+`reqs[i]` returns a `MultiRequestItem` implementing [`AbstractRequest`](@ref).
+
+Keep `reqs` alive until the operations complete. Neither `MultiRequest` nor
+[`MPI.UnsafeMultiRequest`](@ref) installs a finalizer to free the requests.
+[`MPI.Waitall`](@ref) completes and frees ordinary nonblocking requests, so
+the example below needs no separate `MPI.free` call. Persistent requests
+become inactive after completion and can be restarted. Call `MPI.free(reqs)`
+after their last use while they are inactive.
 
 # Usage
 ```julia
 reqs = MPI.MultiRequest(n)
 for i = 1:n
-    MPI.Isend(buf, comm, reqs[i]; rank=dest[i])
+    MPI.Isend(buf, comm, reqs[i]; dest=dest[i])
 end
 MPI.Waitall(reqs)
 ```
@@ -278,7 +284,8 @@ end
 
 Similar to [`MPI.MultiRequest`](@ref), except that it does not maintain
 references to the underlying communication buffers. The same caveats apply as
-[`MPI.UnsafeRequest`](@ref).
+[`MPI.UnsafeRequest`](@ref). See [`MPI.MultiRequest`](@ref) for when to free
+persistent requests.
 """
 struct UnsafeMultiRequest <: AbstractMultiRequest
     vals::Vector{MPI_Request}
