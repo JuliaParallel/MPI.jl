@@ -17,13 +17,14 @@ function Barrier(comm::Comm)
 end
 
 """
-    Ibarrier(comm::Comm[, req::AbstractRequest = Request())
+    Ibarrier(comm::Comm[, req::AbstractRequest = Request()])
 
-Blocks until `comm` is synchronized.
+Start a nonblocking barrier on `comm` and return `req`. Use [`MPI.Wait`](@ref)
+to wait for completion or [`MPI.Test`](@ref) to check for completion.
 
-If `comm` is an intracommunicator, then it blocks until all members of the group have called it.
-
-If `comm` is an intercommunicator, then it blocks until all members of the other group have called it.
+For an intracommunicator, the request can complete only after every process
+in the group has called `Ibarrier`. For an intercommunicator, this condition
+applies to the processes in the remote group.
 
 # External links
 $(_doc_external("MPI_Ibarrier"))
