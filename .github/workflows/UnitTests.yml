@@ -192,22 +192,14 @@ jobs:
     strategy:
       matrix:
         os:
-          - macos-15
-          - macos-15-intel
+          - macos-latest
         mpi:
           - mpich
           - openmpi
         julia_version:
           - "1"
         julia_arch:
-          - "x64"
-          - "aarch64"
-        exclude:
-          - os: macos-15-intel
-            julia_arch: "aarch64"
-          - os: macos-15
-            julia_arch: "x64"
-
+          - "default"
       fail-fast: false
 
     runs-on: ${{ matrix.os }}
