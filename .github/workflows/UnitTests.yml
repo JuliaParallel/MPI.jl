@@ -193,7 +193,6 @@ jobs:
       matrix:
         os:
           - macos-latest
-          - macos-26-intel
         mpi:
           - mpich
           - openmpi
